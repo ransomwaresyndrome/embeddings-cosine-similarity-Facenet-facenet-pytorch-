@@ -1,0 +1,33 @@
+# facenet_verify.py (sangat ringkas)
+from facenet_pytorch import MTCNN, InceptionResnetV1
+from PIL import Image
+import torch
+import numpy as np
+from numpy.linalg import norm
+
+mtcnn = MTCNN(image_size=160)
+resnet = InceptionResnetV1(pretrained='vggface2').eval()
+
+def get_embedding(img_path):
+    img = Image.open(img_path).convert('RGB')
+    face = mtcnn(img)
+    if face is None:
+        return None
+    with torch.no_grad():
+        emb = resnet(face.unsqueeze(0))
+    return emb[0].numpy()
+
+ref = get_embedding("user_ref.jpg")
+test = get_embedding("test.jpg")
+
+if ref is None or test is None:
+    print("Wajah tidak terdeteksi di salah satu gambar.")
+else:
+    # cosine similarity
+    cos_sim = np.dot(ref, test) / (norm(ref)*norm(test))
+    print("Cosine similarity:", cos_sim)
+    # threshold: biasanya 0.5–0.8 tergantung fine-tune; contoh:
+    if cos_sim > 0.6:
+        print("Verifikasi: sama")
+    else:
+        print("Verifikasi: beda")
